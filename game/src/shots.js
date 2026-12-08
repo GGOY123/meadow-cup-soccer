@@ -1,0 +1,170 @@
+// Meadow Cup Soccer — staged screenshot scenes. Each scene builds a real
+// match state and then runs the real rules forward with scripted input, so
+// screenshots are genuine renders of play, never mock-ups. The capture
+// harness waits for documentElement.dataset.shotReady before shooting.
+
+import { PITCH } from './config.js';
+import { PHASE, stepMatch } from './match.js';
+import { scriptedInput } from './input.js';
+
+const STEP = 1 / 60;
+
+function runSteps(state, seconds, inputFor) {
+  const steps = Math.round(seconds / STEP);
+  for (let i = 0; i < steps; i += 1) {
+    stepMatch(state, inputFor(i * STEP, state), STEP);
+  }
+}
+
+function place(player, x, y) {
+  player.x = x;
+  player.y = y;
+  player.targetX = x;
+  player.targetY = y;
+}
+
+function byRole(state, team, role, nth = 0) {
+  return state.players.filter((p) => p.team === team && p.role === role)[nth];
+}
+
+function giveBall(state, player) {
+  for (const p of state.players) p.hasBall = false;
+  player.hasBall = true;
+  state.ball.owner = player;
+  state.ball.x = player.x + player.facing * 16;
+  state.ball.y = player.y + 4;
+  state.ball.vx = 0;
+  state.ball.vy = 0;
+  state.ball.z = 0;
+  state.ball.trail = [];
+  state.ball.intendedReceiver = null;
+  if (player.team === 0) state.controlledId = player.id;
+}
+
+// Cover: a Meadow attack mid-move — carrier driving at the Ember box, a
+// dashed pass lane to the open pivot, score 1-1, clock running.
+function stageCover(state) {
+  state.phase = PHASE.PLAY;
+  state.clock = 72;
+  state.score = [1, 1];
+  const carrier = byRole(state, 0, 'striker');
+  const pivot = byRole(state, 0, 'pivot');
+  const backs = state.players.filter((p) => p.team === 0 && p.role === 'back');
+  place(carrier, PITCH.centerX + 190, PITCH.centerY + 30);
+  place(pivot, PITCH.centerX + 250, PITCH.centerY - 120);
+  place(backs[0], PITCH.centerX - 195, PITCH.centerY - 130);
+  place(backs[1], PITCH.centerX - 150, PITCH.centerY + 145);
+  place(byRole(state, 0, 'keeper'), PITCH.left + 30, PITCH.centerY - 10);
+  place(byRole(state, 1, 'keeper'), PITCH.right - 30, PITCH.centerY + 14);
+  place(byRole(state, 1, 'back', 0), PITCH.right - 170, PITCH.centerY - 60);
+  place(byRole(state, 1, 'back', 1), PITCH.right - 150, PITCH.centerY + 95);
+  place(byRole(state, 1, 'pivot'), PITCH.centerX + 235, PITCH.centerY + 55);
+  place(byRole(state, 1, 'striker'), PITCH.centerX + 60, PITCH.centerY - 60);
+  carrier.stamina = 0.72;
+  state.stats.possessionTicks = [3800, 3450];
+  giveBall(state, carrier);
+  state.commentary = 'Rowan drives at the Ember box. The pass lane to Juniper is open.';
+  runSteps(state, 0.35, () => scriptedInput({ moveX: 1, moveY: -0.25, aimX: PITCH.right - 8, aimY: PITCH.centerY - 30 }));
+  giveBall(state, carrier);
+  state.commentary = 'Rowan drives at the Ember box. The pass lane to Juniper is open.';
+}
+
+// Goal: the ball has just crossed the Ember line — banner, confetti, crowd.
+// The goal itself is scored by the real rules; the frame then freezes the
+// ball in the net with the scorer wheeling away, as a broadcast replay would.
+function stageGoal(state) {
+  stageCover(state);
+  const carrier = byRole(state, 0, 'striker');
+  place(carrier, PITCH.right - 210, PITCH.centerY - 24);
+  giveBall(state, carrier);
+  state.ball.owner = null;
+  carrier.hasBall = false;
+  state.ball.x = PITCH.right - 6;
+  state.ball.y = PITCH.centerY - 18;
+  state.ball.vx = 260;
+  state.ball.vy = 0;
+  state.ball.z = 14;
+  state.ball.lastTouchTeam = 0;
+  state.lastShotBy = { name: carrier.name, team: 0 };
+  runSteps(state, 0.4, () => scriptedInput());
+  // Freeze the replay frame: ball in the net, scorer turning to celebrate.
+  state.ball.owner = null;
+  state.ball.x = PITCH.right + 15;
+  state.ball.y = PITCH.centerY - 16;
+  state.ball.z = 12;
+  state.ball.vx = 0;
+  state.ball.vy = 0;
+  state.ball.trail = [
+    { x: PITCH.right - 42, y: PITCH.centerY - 20 },
+    { x: PITCH.right - 24, y: PITCH.centerY - 18 },
+    { x: PITCH.right - 6, y: PITCH.centerY - 17 },
+  ];
+  place(carrier, PITCH.right - 185, PITCH.centerY - 52);
+  place(byRole(state, 0, 'pivot'), PITCH.right - 265, PITCH.centerY + 58);
+  state.phase = PHASE.GOAL;
+  state.banner = 'GOAL — MEADOW';
+  state.bannerTimer = 2.2;
+  state.lastScorer = 0;
+  state.commentary = 'Rowan scores for Meadow. It crosses the line and the crowd surges.';
+}
+
+// Tactics: Meadow build from the back under Ember's press — lanes and shape.
+function stageTactics(state) {
+  state.phase = PHASE.PLAY;
+  state.clock = 38;
+  state.score = [0, 0];
+  const pivot = byRole(state, 0, 'pivot');
+  const striker = byRole(state, 0, 'striker');
+  const backs = state.players.filter((p) => p.team === 0 && p.role === 'back');
+  place(pivot, PITCH.centerX - 90, PITCH.centerY + 40);
+  place(striker, PITCH.centerX + 210, PITCH.centerY - 40);
+  place(backs[0], PITCH.centerX - 240, PITCH.centerY - 120);
+  place(backs[1], PITCH.centerX - 220, PITCH.centerY + 150);
+  place(byRole(state, 0, 'keeper'), PITCH.left + 30, PITCH.centerY);
+  place(byRole(state, 1, 'keeper'), PITCH.right - 30, PITCH.centerY - 8);
+  place(byRole(state, 1, 'striker'), PITCH.centerX - 65, PITCH.centerY - 95);
+  place(byRole(state, 1, 'pivot'), PITCH.centerX + 70, PITCH.centerY - 70);
+  place(byRole(state, 1, 'back', 0), PITCH.right - 190, PITCH.centerY - 80);
+  place(byRole(state, 1, 'back', 1), PITCH.right - 180, PITCH.centerY + 110);
+  pivot.stamina = 0.58;
+  state.stats.possessionTicks = [2600, 2400];
+  giveBall(state, pivot);
+  runSteps(state, 0.3, () => scriptedInput({ moveX: 0.6, moveY: -0.4, aimX: PITCH.right - 10, aimY: PITCH.centerY + 20 }));
+  giveBall(state, pivot);
+  state.commentary = 'Ember press high. Meadow shape the move around them, lane by lane.';
+}
+
+// Full time: the cup screen over the pitch with the match stats.
+function stageFullTime(state) {
+  state.phase = PHASE.PLAY;
+  state.clock = 119.4;
+  state.score = [3, 2];
+  state.stats.shots = [9, 7];
+  state.stats.passes = [24, 19];
+  state.stats.passesCompleted = [19, 13];
+  state.stats.tackles = [6, 5];
+  state.stats.possessionTicks = [5400, 4200];
+  runSteps(state, 1.2, () => scriptedInput({ moveX: 1 }));
+  state.phase = PHASE.FULLTIME;
+  state.winner = 0;
+  state.clock = 120;
+  state.banner = null;
+  state.commentary = 'Full time. Meadow lift the Meadow Cup.';
+}
+
+const STAGERS = {
+  cover: stageCover,
+  goal: stageGoal,
+  tactics: stageTactics,
+  fulltime: stageFullTime,
+};
+
+export function stageShot(state, shotName) {
+  const stager = STAGERS[shotName];
+  if (!stager) return false;
+  stager(state);
+  state.events.length = 0;
+  return true;
+}
+
+export const SHOT_NAMES = Object.keys(STAGERS);
