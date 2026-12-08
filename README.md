@@ -6,7 +6,9 @@
 
 An entry in the make.fun bounty [Make the best soccer game](https://make.fun/c/best-soccer-game-20261207-1600).
 
-Meadow Cup Soccer is a two-minute 5-a-side cup final: Meadow in teal and white against Ember in coral and charcoal. You drive the Meadow player nearest the ball while your teammates hold their shape and offer pass lanes, and Ember presses with its nearest player and screens the lane with the next. Pass into space to shape a move, sprint sparingly because stamina fades, charge a shot and watch it rise over the keeper, and hear the crowd surge when the ball crosses the line. Level at full time? Golden goal decides the cup.
+Bounty page: https://make.fun/bounty/best-soccer-game-20261207-1600 — a make.fun competition entry, built and judged on make.fun.
+
+Meadow Cup Soccer is a two-minute 5-a-side cup final: Meadow in teal and white against Ember in coral and charcoal. You drive the Meadow player nearest the ball while your teammates hold their shape and offer pass lanes, and Ember presses with its nearest player and screens the lane with the next. Pass into space to shape a move, sprint sparingly because stamina fades, charge a shot and watch it rise on its arc over the diving keeper — the crowd surges while the ball is still in the air, and erupts when it crosses the line. Level at full time? Golden goal decides the cup.
 
 ## Play
 

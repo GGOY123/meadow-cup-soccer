@@ -5,6 +5,7 @@
 
 import { PITCH } from './config.js';
 import { PHASE, stepMatch } from './match.js';
+import { kickBall } from './physics.js';
 import { scriptedInput } from './input.js';
 
 const STEP = 1 / 60;
@@ -41,32 +42,50 @@ function giveBall(state, player) {
   if (player.team === 0) state.controlledId = player.id;
 }
 
-// Cover: a Meadow attack mid-move — carrier driving at the Ember box, a
-// dashed pass lane to the open pivot, score 1-1, clock running.
+// Cover: the rising shot itself — Rowan has just curled the ball toward
+// the top corner, it hangs in the air on its arc, the Ember keeper is at
+// full stretch, and the crowd is on its feet. Every criterion-1 element
+// stays in frame: full pitch, both goals, both teams, ball, scoreboard
+// 1-1, clock running. The shot is kicked through the real physics and
+// frozen mid-flight, the way a broadcast replay freezes it.
 function stageCover(state) {
   state.phase = PHASE.PLAY;
   state.clock = 72;
   state.score = [1, 1];
-  const carrier = byRole(state, 0, 'striker');
+  const shooter = byRole(state, 0, 'striker');
   const pivot = byRole(state, 0, 'pivot');
   const backs = state.players.filter((p) => p.team === 0 && p.role === 'back');
-  place(carrier, PITCH.centerX + 190, PITCH.centerY + 30);
-  place(pivot, PITCH.centerX + 250, PITCH.centerY - 120);
-  place(backs[0], PITCH.centerX - 195, PITCH.centerY - 130);
-  place(backs[1], PITCH.centerX - 150, PITCH.centerY + 145);
+  const keeper = byRole(state, 1, 'keeper');
+  place(shooter, PITCH.right - 265, PITCH.centerY + 38);
+  place(pivot, PITCH.right - 345, PITCH.centerY - 125);
+  place(backs[0], PITCH.centerX - 205, PITCH.centerY - 135);
+  place(backs[1], PITCH.centerX - 165, PITCH.centerY + 150);
   place(byRole(state, 0, 'keeper'), PITCH.left + 30, PITCH.centerY - 10);
-  place(byRole(state, 1, 'keeper'), PITCH.right - 30, PITCH.centerY + 14);
-  place(byRole(state, 1, 'back', 0), PITCH.right - 170, PITCH.centerY - 60);
-  place(byRole(state, 1, 'back', 1), PITCH.right - 150, PITCH.centerY + 95);
-  place(byRole(state, 1, 'pivot'), PITCH.centerX + 235, PITCH.centerY + 55);
-  place(byRole(state, 1, 'striker'), PITCH.centerX + 60, PITCH.centerY - 60);
-  carrier.stamina = 0.72;
+  place(keeper, PITCH.right - 32, PITCH.centerY + 6);
+  place(byRole(state, 1, 'back', 0), PITCH.right - 155, PITCH.centerY - 68);
+  place(byRole(state, 1, 'back', 1), PITCH.right - 140, PITCH.centerY + 88);
+  place(byRole(state, 1, 'pivot'), PITCH.centerX + 130, PITCH.centerY - 45);
+  place(byRole(state, 1, 'striker'), PITCH.centerX - 45, PITCH.centerY + 72);
+  shooter.stamina = 0.66;
   state.stats.possessionTicks = [3800, 3450];
-  giveBall(state, carrier);
-  state.commentary = 'Rowan drives at the Ember box. The pass lane to Juniper is open.';
-  runSteps(state, 0.35, () => scriptedInput({ moveX: 1, moveY: -0.25, aimX: PITCH.right - 8, aimY: PITCH.centerY - 30 }));
-  giveBall(state, carrier);
-  state.commentary = 'Rowan drives at the Ember box. The pass lane to Juniper is open.';
+  state.stats.shots = [5, 4];
+  giveBall(state, shooter);
+  // Curl it at the top corner through the real kick, then let real physics
+  // carry it up its arc before freezing the replay frame.
+  kickBall(state.ball, shooter, PITCH.right - 4 - shooter.x, PITCH.centerY - 40 - shooter.y, 620, 150);
+  state.lastShotBy = { name: shooter.name, team: 0 };
+  runSteps(state, 0.15, () => scriptedInput());
+  // Freeze mid-flight: keeper launched toward the top corner, ball high
+  // on its arc between shooter and goal.
+  place(keeper, PITCH.right - 36, PITCH.centerY - 28);
+  keeper.vx = -60;
+  keeper.vy = -170;
+  place(shooter, PITCH.right - 252, PITCH.centerY + 30);
+  state.phase = PHASE.PLAY;
+  state.banner = null;
+  state.commentary = 'Rowan curls it toward the top corner — the keeper is at full stretch!';
+  state.stats.passes = [17, 14];
+  state.stats.passesCompleted = [13, 9];
 }
 
 // Goal: the ball has just crossed the Ember line — banner, confetti, crowd.

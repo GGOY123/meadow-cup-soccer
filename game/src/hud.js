@@ -29,9 +29,9 @@ function drawScoreboard(ctx, state, time) {
   // Clock in the middle, with the match phase underneath.
   ctx.textAlign = 'center';
   ctx.fillStyle = '#fdfdf8';
-  ctx.font = 'bold 40px system-ui, sans-serif';
-  ctx.fillText(formatClock(state.clock), VIEW.width / 2, 44);
-  ctx.font = 'bold 14px system-ui, sans-serif';
+  ctx.font = 'bold 48px system-ui, sans-serif';
+  ctx.fillText(formatClock(state.clock), VIEW.width / 2, 46);
+  ctx.font = 'bold 16px system-ui, sans-serif';
   ctx.fillStyle = state.goldenGoal ? '#ffd23f' : '#9fc6d8';
   const secondsLeft = Math.max(0, MATCH.durationSeconds + (state.goldenGoal ? MATCH.goldenGoalSeconds : 0) - state.clock);
   const phaseLabel = state.phase === PHASE.FULLTIME
@@ -85,11 +85,11 @@ function drawTeamChip(ctx, edgeX, info, score, hasBall, rightAligned = false) {
   }
   ctx.textAlign = 'left';
   ctx.fillStyle = '#fdfdf8';
-  ctx.font = 'bold 26px system-ui, sans-serif';
-  ctx.fillText(info.name, x + 68, 52);
+  ctx.font = 'bold 30px system-ui, sans-serif';
+  ctx.fillText(info.name, x + 68, 54);
   ctx.textAlign = 'right';
-  ctx.font = 'bold 40px system-ui, sans-serif';
-  ctx.fillText(String(score), x + width - 18, 56);
+  ctx.font = 'bold 48px system-ui, sans-serif';
+  ctx.fillText(String(score), x + width - 16, 58);
   if (hasBall) {
     ctx.fillStyle = '#ffd23f';
     ctx.beginPath();
@@ -107,7 +107,7 @@ function drawCommentary(ctx, state) {
   ctx.font = 'bold 13px system-ui, sans-serif';
   ctx.fillStyle = '#9fc6d8';
   ctx.fillText('COMMENTARY', 24, 660);
-  ctx.font = '20px system-ui, sans-serif';
+  ctx.font = 'bold 22px system-ui, sans-serif';
   ctx.fillStyle = '#fdfdf8';
   ctx.fillText(state.commentary, 24, 688, VIEW.width - 48);
   const [meadowPossession, emberPossession] = possessionPercent(state);

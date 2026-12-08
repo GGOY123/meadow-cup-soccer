@@ -6,6 +6,13 @@ import { BALL, BOX, GOAL, PALETTE, PITCH, PLAYER, VIEW, clamp } from './config.j
 import { TEAM_INFO } from './teams.js';
 import { passLaneFor } from './match.js';
 
+// A shot in flight: loose ball, airborne, travelling fast. The crowd and
+// the keeper both react to it, so a still frame carries the shot's story.
+export function shotInFlight(state) {
+  const ball = state.ball;
+  return !ball.owner && ball.z > 6 && Math.hypot(ball.vx, ball.vy) > 120;
+}
+
 export function drawScene(ctx, state, view) {
   drawStands(ctx, state, view.time);
   drawPitch(ctx);
@@ -22,8 +29,10 @@ function drawStands(ctx, state, time) {
   ctx.fillRect(0, 84, VIEW.width, 40);
   ctx.fillRect(0, 596, VIEW.width, 40);
   const celebrating = state.banner && state.banner.startsWith('GOAL');
-  drawCrowdBand(ctx, 84, 40, time, celebrating, 0);
-  drawCrowdBand(ctx, 596, 40, time, celebrating, 7);
+  // The crowd surges while a shot is in the air too, not only after a goal.
+  const reacting = celebrating || shotInFlight(state);
+  drawCrowdBand(ctx, 84, 40, time, reacting, 0);
+  drawCrowdBand(ctx, 596, 40, time, reacting, 7);
   ctx.fillStyle = '#ffd23f';
   ctx.font = 'bold 15px system-ui, sans-serif';
   ctx.textAlign = 'center';
@@ -77,7 +86,7 @@ function drawPitch(ctx) {
     ctx.fill();
   }
   ctx.strokeStyle = PALETTE.line;
-  ctx.lineWidth = 3;
+  ctx.lineWidth = 4;
   ctx.strokeRect(PITCH.left, PITCH.top, PITCH.width, PITCH.height);
   // Halfway line and center circle.
   ctx.beginPath();
@@ -174,9 +183,15 @@ function drawGoal(ctx, lineX, outward, state) {
     ctx.lineTo(x, bottom);
     ctx.stroke();
   }
-  // Frame and posts.
+  // Frame and posts — heavy white so both goals read at thumbnail size.
+  ctx.strokeStyle = 'rgba(255,210,63,0.35)';
+  ctx.lineWidth = 9;
+  ctx.beginPath();
+  ctx.moveTo(lineX, top);
+  ctx.lineTo(lineX, bottom);
+  ctx.stroke();
   ctx.strokeStyle = '#ffffff';
-  ctx.lineWidth = 4;
+  ctx.lineWidth = 5;
   ctx.beginPath();
   ctx.moveTo(backX, top);
   ctx.lineTo(lineX, top);
@@ -222,6 +237,52 @@ function drawPlayer(ctx, state, player, view) {
   const shirt = isKeeper ? PALETTE.keeperShirt : info.shirt;
   const running = Math.hypot(player.vx, player.vy) > 12;
   const stride = running ? Math.sin(view.time * 11 + player.id * 1.7) * 4 : 0;
+  // Keeper dive: a shot flying at this keeper's goal stretches him toward
+  // the ball — body elongated, glove reaching — so the save attempt reads
+  // in a still frame.
+  const ball = state.ball;
+  const diving = isKeeper && shotInFlight(state)
+    && (player.team === 1 ? ball.vx > 0 : ball.vx < 0)
+    && Math.abs(ball.x - player.x) < 340;
+  if (diving) {
+    const reachY = clamp(ball.y - ball.z * 0.55, player.y - 26, player.y + 26);
+    const gloveX = player.x + (player.team === 1 ? -22 : 22);
+    ctx.fillStyle = 'rgba(0,0,0,0.25)';
+    ctx.beginPath();
+    ctx.ellipse(player.x, player.y + 13, 20, 4, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = shirt;
+    ctx.lineWidth = 11;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(player.x, player.y);
+    ctx.lineTo(gloveX, reachY);
+    ctx.stroke();
+    ctx.lineCap = 'butt';
+    ctx.fillStyle = shirt;
+    ctx.beginPath();
+    ctx.arc(player.x, player.y, PLAYER.radius + 1.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(16,33,43,0.55)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.fillStyle = '#fdfdf8';
+    ctx.beginPath();
+    ctx.arc(gloveX, reachY, 6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#10212b';
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+    ctx.fillStyle = player.skin;
+    ctx.beginPath();
+    ctx.arc(player.x, player.y - 9, 6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#2b2b2e';
+    ctx.font = 'bold 10px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(String(player.number), player.x, player.y + 4);
+    return;
+  }
 
   // Shadow.
   ctx.fillStyle = 'rgba(0,0,0,0.25)';
@@ -234,14 +295,17 @@ function drawPlayer(ctx, state, player, view) {
   ctx.fillRect(player.x - 7 + stride * 0.4, player.y + 5, 5, 8);
   ctx.fillRect(player.x + 2 - stride * 0.4, player.y + 5, 5, 8);
 
-  // Body: shirt circle with a readable pattern (sash or chest band).
+  // Body: shirt circle with a readable pattern (sash or chest band),
+  // drawn a touch larger than the physics radius so kits stay readable
+  // when the frame shrinks to contact-sheet size.
+  const drawRadius = PLAYER.radius + 1.5;
   ctx.fillStyle = shirt;
   ctx.beginPath();
-  ctx.arc(player.x, player.y, PLAYER.radius, 0, Math.PI * 2);
+  ctx.arc(player.x, player.y, drawRadius, 0, Math.PI * 2);
   ctx.fill();
   ctx.save();
   ctx.beginPath();
-  ctx.arc(player.x, player.y, PLAYER.radius, 0, Math.PI * 2);
+  ctx.arc(player.x, player.y, drawRadius, 0, Math.PI * 2);
   ctx.clip();
   ctx.fillStyle = isKeeper ? '#2b2b2e' : info.trim;
   if (info.pattern === 'sash' && !isKeeper) {
@@ -295,6 +359,44 @@ function drawPlayer(ctx, state, player, view) {
 
 function drawBall(ctx, state) {
   const ball = state.ball;
+  const lift = clamp(ball.z, 0, BALL.maxHeight);
+  const drawY = ball.y - lift * 0.55;
+  const radius = BALL.radius + lift * 0.09;
+  // Rising-shot arc: the trail lifted progressively, a height line down to
+  // the shadow, and a ring where the ball will land — the shot's curve
+  // reads in a single still frame, not only in motion.
+  if (shotInFlight(state)) {
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255,210,63,0.9)';
+    ctx.lineWidth = 2.5;
+    ctx.setLineDash([6, 5]);
+    ctx.beginPath();
+    ball.trail.forEach((point, index) => {
+      const t = ball.trail.length > 1 ? index / (ball.trail.length - 1) : 1;
+      const px = point.x;
+      const py = point.y - lift * 0.55 * t * t;
+      if (index === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    });
+    ctx.lineTo(ball.x, drawY);
+    ctx.stroke();
+    ctx.setLineDash([3, 4]);
+    ctx.strokeStyle = 'rgba(255,255,255,0.65)';
+    ctx.beginPath();
+    ctx.moveTo(ball.x, drawY + radius);
+    ctx.lineTo(ball.x, ball.y + 6);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    const fallTime = (ball.vz + Math.sqrt(ball.vz * ball.vz + 2 * 260 * Math.max(ball.z, 0))) / 260;
+    const landX = ball.x + ball.vx * fallTime;
+    const landY = ball.y + ball.vy * fallTime;
+    ctx.strokeStyle = '#ffd23f';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.ellipse(landX, landY + 6, 13, 5, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
   // Motion trail so the ball reads at speed.
   ball.trail.forEach((point, index) => {
     ctx.fillStyle = `rgba(255,255,255,${0.08 + index * 0.03})`;
@@ -303,13 +405,10 @@ function drawBall(ctx, state) {
     ctx.fill();
   });
   // Shadow stays on the grass while the ball rises.
-  const lift = clamp(ball.z, 0, BALL.maxHeight);
   ctx.fillStyle = 'rgba(0,0,0,0.3)';
   ctx.beginPath();
   ctx.ellipse(ball.x, ball.y + 6, BALL.radius + lift * 0.04, 3.4, 0, 0, Math.PI * 2);
   ctx.fill();
-  const drawY = ball.y - lift * 0.55;
-  const radius = BALL.radius + lift * 0.09;
   ctx.fillStyle = '#fdfdf8';
   ctx.beginPath();
   ctx.arc(ball.x, drawY, radius, 0, Math.PI * 2);
