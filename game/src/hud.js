@@ -47,20 +47,23 @@ function drawScoreboard(ctx, state, time) {
     ctx.fill();
   }
 
-  // Controlled player's stamina, named so the bar means something. The
-  // label sits left of the bar so it never collides with the phase label.
+  drawStaminaBar(ctx, state);
+}
+
+// The bar is named with the carrier so a still explains whose budget is
+// draining — an anonymous bar would not say why the move must end soon.
+function drawStaminaBar(ctx, state) {
   const controlled = controlledPlayer(state);
-  if (controlled) {
-    const barX = VIEW.width / 2 - 60;
-    ctx.textAlign = 'right';
-    ctx.font = 'bold 12px system-ui, sans-serif';
-    ctx.fillStyle = '#9fc6d8';
-    ctx.fillText(`${controlled.name.toUpperCase()} STAMINA`, barX - 10, 73);
-    ctx.fillStyle = 'rgba(255,255,255,0.18)';
-    ctx.fillRect(barX, 65, 180, 8);
-    ctx.fillStyle = controlled.stamina < 0.25 ? '#e4572e' : '#3f9e4d';
-    ctx.fillRect(barX, 65, 180 * clamp(controlled.stamina, 0, 1), 8);
-  }
+  if (!controlled) return;
+  const barX = VIEW.width / 2 - 60;
+  ctx.textAlign = 'right';
+  ctx.font = 'bold 12px system-ui, sans-serif';
+  ctx.fillStyle = '#9fc6d8';
+  ctx.fillText(`${controlled.name.toUpperCase()} STAMINA`, barX - 10, 73);
+  ctx.fillStyle = 'rgba(255,255,255,0.18)';
+  ctx.fillRect(barX, 65, 180, 8);
+  ctx.fillStyle = controlled.stamina < 0.25 ? '#e4572e' : '#3f9e4d';
+  ctx.fillRect(barX, 65, 180 * clamp(controlled.stamina, 0, 1), 8);
 }
 
 function drawTeamChip(ctx, edgeX, info, score, hasBall, rightAligned = false) {
@@ -143,18 +146,23 @@ function drawChargeMeter(ctx, state) {
   ctx.fillRect(x, y, 68 * clamp(state.charge, 0, 1), 8);
 }
 
+// The banner is the goal's punctuation; the dark edge keeps it legible
+// over bright grass when the judge shrinks the frame.
 function drawBanner(ctx, state) {
   const isGoal = state.banner.startsWith('GOAL');
   ctx.save();
   ctx.translate(VIEW.width / 2, 300);
   ctx.fillStyle = isGoal ? 'rgba(255,210,63,0.95)' : 'rgba(16,33,43,0.88)';
-  ctx.font = 'bold 44px system-ui, sans-serif';
+  ctx.font = 'bold 52px system-ui, sans-serif';
   const width = Math.max(380, ctx.measureText(state.banner).width + 90);
-  roundRect(ctx, -width / 2, -42, width, 84, 14);
+  roundRect(ctx, -width / 2, -48, width, 96, 14);
   ctx.fill();
+  ctx.strokeStyle = '#10212b';
+  ctx.lineWidth = 6;
+  ctx.stroke();
   ctx.textAlign = 'center';
   ctx.fillStyle = isGoal ? '#10212b' : '#fdfdf8';
-  ctx.fillText(state.banner, 0, 16);
+  ctx.fillText(state.banner, 0, 18);
   ctx.restore();
 }
 

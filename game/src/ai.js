@@ -99,6 +99,9 @@ export function decideAi(player, state) {
     return { kind: 'move', x: spot.x, y: clamp(spot.y + away, PITCH.top + 18, PITCH.bottom - 18), sprint: false };
   }
   if (ball.owner && ball.owner.team !== player.team) {
+    // Only the nearest defender presses while the rest screen the lane:
+    // two chasers would both leave the passing lane the attack is
+    // shaping, and the press would stop meaning anything.
     const presser = nearestPlayer(players, ball.x, ball.y, player.team, true);
     if (presser === player && distance(player.x, player.y, ball.x, ball.y) < AI.pressDistance) {
       return { kind: 'press', x: ball.x, y: ball.y, sprint: player.stamina > 0.3 };
@@ -149,6 +152,9 @@ export function nearestFoeDistance(player, players) {
   return foe ? distance(player.x, player.y, foe.x, foe.y) : Infinity;
 }
 
+// Sprint is a budget, not a speed toggle: draining it forces the pass
+// decision, and refilling only off the sprint makes recovery a choice
+// the player can feel.
 export function staminaStep(player, sprinting, dt) {
   if (sprinting) {
     player.stamina = clamp(player.stamina - PLAYER.staminaDrainPerSecond * dt, 0, 1);

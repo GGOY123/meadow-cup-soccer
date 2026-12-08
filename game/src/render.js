@@ -21,9 +21,12 @@ export function drawScene(ctx, state, view) {
   drawPlayers(ctx, state, view);
   drawBall(ctx, state);
   drawAim(ctx, state, view);
-  drawConfetti(ctx, state, view);
+  drawGoalConfettiBurst(ctx, state, view);
 }
 
+// The stands react to shots in flight, not only to goals: a still frame
+// must carry the shot's stakes, and a silent crowd would say the moment
+// does not matter.
 function drawStands(ctx, state, time) {
   ctx.fillStyle = '#17324a';
   ctx.fillRect(0, 84, VIEW.width, 40);
@@ -45,22 +48,22 @@ function drawCrowdBand(ctx, top, height, time, celebrating, seedOffset) {
     for (let i = 0; i < 86; i += 1) {
       const x = 14 + i * 14.6 + (row % 2) * 6;
       const bounce = celebrating
-        ? Math.abs(Math.sin(time * 6 + i * 0.7 + seedOffset)) * 5
+        ? Math.abs(Math.sin(time * 6 + i * 0.7 + seedOffset)) * 7
         : Math.sin(time * 1.6 + i * 0.35 + row) * 1.1;
       const y = top + 10 + row * 11 - bounce;
       const hue = (i * 37 + row * 61 + seedOffset * 13) % 360;
       ctx.fillStyle = `hsl(${hue} 55% ${celebrating ? 68 : 55}%)`;
       ctx.beginPath();
-      ctx.arc(x, y, 3.4, 0, Math.PI * 2);
+      ctx.arc(x, y, celebrating ? 4.6 : 3.4, 0, Math.PI * 2);
       ctx.fill();
       if (celebrating) {
         ctx.strokeStyle = `hsl(${hue} 55% 68%)`;
-        ctx.lineWidth = 1.6;
+        ctx.lineWidth = 2.4;
         ctx.beginPath();
         ctx.moveTo(x - 4, y + 2);
-        ctx.lineTo(x - 6, y - 4);
+        ctx.lineTo(x - 8, y - 6);
         ctx.moveTo(x + 4, y + 2);
-        ctx.lineTo(x + 6, y - 4);
+        ctx.lineTo(x + 8, y - 6);
         ctx.stroke();
       }
     }
@@ -206,6 +209,9 @@ function drawGoal(ctx, lineX, outward, state) {
   }
 }
 
+// The lane turns gold only when its clearance beats 40: the color is the
+// pass choice taught in the still — gold means release it, white means
+// the lane is a trap.
 function drawPassLane(ctx, state) {
   const lane = passLaneFor(state);
   if (!lane || state.phase !== 'play') return;
@@ -229,6 +235,36 @@ function drawPassLane(ctx, state) {
 function drawPlayers(ctx, state, view) {
   const sorted = [...state.players].sort((a, b) => a.y - b.y);
   for (const player of sorted) drawPlayer(ctx, state, player, view);
+}
+
+// The stamina ring is the move's budget made visible: gold arc for what
+// is left, faint ring for what the sprint already spent.
+function drawStaminaRing(ctx, player) {
+  ctx.strokeStyle = 'rgba(253,253,248,0.35)';
+  ctx.lineWidth = 4.5;
+  ctx.beginPath();
+  ctx.arc(player.x, player.y, PLAYER.radius + 6, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.strokeStyle = player.stamina < 0.25 ? '#e4572e' : '#ffd23f';
+  ctx.beginPath();
+  ctx.arc(player.x, player.y, PLAYER.radius + 6, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * player.stamina);
+  ctx.stroke();
+}
+
+// Speed lines behind a sprinting carrier: motion the still can show.
+function drawSprintStreaks(ctx, player) {
+  if (!player.sprinting) return;
+  const speed = Math.hypot(player.vx, player.vy) || 1;
+  const ux = player.vx / speed;
+  const uy = player.vy / speed;
+  ctx.strokeStyle = 'rgba(255,210,63,0.75)';
+  ctx.lineWidth = 2.5;
+  for (const offset of [-7, 0, 7]) {
+    ctx.beginPath();
+    ctx.moveTo(player.x - ux * 16 - uy * offset, player.y - uy * 16 + ux * offset);
+    ctx.lineTo(player.x - ux * 30 - uy * offset, player.y - uy * 30 + ux * offset);
+    ctx.stroke();
+  }
 }
 
 function drawPlayer(ctx, state, player, view) {
@@ -290,6 +326,8 @@ function drawPlayer(ctx, state, player, view) {
   ctx.ellipse(player.x, player.y + 13, 11, 4, 0, 0, Math.PI * 2);
   ctx.fill();
 
+  drawSprintStreaks(ctx, player);
+
   // Legs in shorts color, offset by stride.
   ctx.fillStyle = isKeeper ? '#2b2b2e' : info.shorts;
   ctx.fillRect(player.x - 7 + stride * 0.4, player.y + 5, 5, 8);
@@ -341,11 +379,7 @@ function drawPlayer(ctx, state, player, view) {
 
   // Controlled marker + stamina ring.
   if (player.id === state.controlledId && state.phase === 'play') {
-    ctx.strokeStyle = '#ffd23f';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.arc(player.x, player.y, PLAYER.radius + 6, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * player.stamina);
-    ctx.stroke();
+    drawStaminaRing(ctx, player);
     ctx.fillStyle = '#ffd23f';
     ctx.font = 'bold 11px system-ui, sans-serif';
     ctx.fillText('YOU', player.x, player.y - 22);
@@ -458,19 +492,21 @@ function drawAim(ctx, state, view) {
   }
 }
 
-function drawConfetti(ctx, state, view) {
+// Confetti is sized for the contact sheet, not the full frame: at 384px
+// a 6px flake vanishes, a 9px flake still reads.
+function drawGoalConfettiBurst(ctx, state, view) {
   if (!state.banner || !state.banner.startsWith('GOAL')) return;
   const goalX = state.lastScorer === 0 ? PITCH.right : PITCH.left;
-  for (let i = 0; i < 70; i += 1) {
+  for (let i = 0; i < 130; i += 1) {
     const seed = i * 73.7;
-    const fall = ((view.time * 90 + seed * 3) % 180);
-    const x = goalX + Math.sin(seed) * 130 + Math.sin(view.time * 2 + i) * 8;
-    const y = PITCH.centerY - 90 + fall;
+    const fall = ((view.time * 90 + seed * 3) % 260);
+    const x = goalX + Math.sin(seed) * 200 + Math.sin(view.time * 2 + i) * 8;
+    const y = PITCH.centerY - 130 + fall;
     ctx.fillStyle = `hsl(${(i * 47) % 360} 85% 62%)`;
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(view.time * 3 + i);
-    ctx.fillRect(-3, -2, 6, 4);
+    ctx.fillRect(-4.5, -3, 9, 6);
     ctx.restore();
   }
 }

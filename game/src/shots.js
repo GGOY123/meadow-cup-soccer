@@ -127,7 +127,10 @@ function stageGoal(state) {
   state.commentary = 'Rowan scores for Meadow. It crosses the line and the crowd surges.';
 }
 
-// Tactics: Meadow build from the back under Ember's press — lanes and shape.
+// Tactics: the stamina move — Meadow's pivot burns a sprint to beat
+// Ember's press, stamina visibly draining, while the striker offers the
+// forward lane. The still shows the tradeoff the player feels: sprint
+// now, pass before the legs go.
 function stageTactics(state) {
   state.phase = PHASE.PLAY;
   state.clock = 38;
@@ -135,22 +138,26 @@ function stageTactics(state) {
   const pivot = byRole(state, 0, 'pivot');
   const striker = byRole(state, 0, 'striker');
   const backs = state.players.filter((p) => p.team === 0 && p.role === 'back');
-  place(pivot, PITCH.centerX - 90, PITCH.centerY + 40);
-  place(striker, PITCH.centerX + 210, PITCH.centerY - 40);
+  place(pivot, PITCH.centerX - 170, PITCH.centerY + 70);
+  place(striker, PITCH.centerX + 230, PITCH.centerY - 55);
   place(backs[0], PITCH.centerX - 240, PITCH.centerY - 120);
   place(backs[1], PITCH.centerX - 220, PITCH.centerY + 150);
   place(byRole(state, 0, 'keeper'), PITCH.left + 30, PITCH.centerY);
   place(byRole(state, 1, 'keeper'), PITCH.right - 30, PITCH.centerY - 8);
-  place(byRole(state, 1, 'striker'), PITCH.centerX - 65, PITCH.centerY - 95);
-  place(byRole(state, 1, 'pivot'), PITCH.centerX + 70, PITCH.centerY - 70);
+  // Ember's striker presses from behind-left: close enough to force the
+  // sprint, clear of the pivot-to-striker lane so the lane reads open.
+  place(byRole(state, 1, 'striker'), PITCH.centerX - 260, PITCH.centerY - 25);
+  place(byRole(state, 1, 'pivot'), PITCH.centerX + 200, PITCH.centerY + 150);
   place(byRole(state, 1, 'back', 0), PITCH.right - 190, PITCH.centerY - 80);
   place(byRole(state, 1, 'back', 1), PITCH.right - 180, PITCH.centerY + 110);
-  pivot.stamina = 0.58;
+  pivot.stamina = 0.82;
   state.stats.possessionTicks = [2600, 2400];
   giveBall(state, pivot);
-  runSteps(state, 0.3, () => scriptedInput({ moveX: 0.6, moveY: -0.4, aimX: PITCH.right - 10, aimY: PITCH.centerY + 20 }));
-  giveBall(state, pivot);
-  state.commentary = 'Ember press high. Meadow shape the move around them, lane by lane.';
+  // One real second of sprint: stamina drains 0.82 -> ~0.48 through
+  // staminaStep, the carrier ends mid-stride at sprint speed.
+  runSteps(state, 1.0, () => scriptedInput({ moveX: 1, moveY: -0.35, sprint: true, aimX: PITCH.right - 10, aimY: PITCH.centerY - 40 }));
+  state.phase = PHASE.PLAY;
+  state.commentary = `${pivot.name} burns stamina to beat the press — release the pass before the sprint dies.`;
 }
 
 // Full time: the cup screen over the pitch with the match stats.

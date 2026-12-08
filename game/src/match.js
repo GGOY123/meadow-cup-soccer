@@ -255,6 +255,9 @@ function applyAi(state, dt) {
   }
 }
 
+// The intended receiver gets extra reach and a higher control speed:
+// passes must complete, or the passing game reads broken and every lane
+// the tactics frame promises would be a lie.
 function collectLooseBall(state) {
   const ball = state.ball;
   if (ball.owner) return;
